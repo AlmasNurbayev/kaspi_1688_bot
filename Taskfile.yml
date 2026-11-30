@@ -4,7 +4,8 @@ version: "3"
 vars:
   # Keep in sync with .github/workflows/release.yml
   GOLANGCI_LINT_VERSION: v2.15.0
-  GOLANGCI_LINT: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+  # Prebuilt release binary pinned per project (bin/ is git-ignored), installed by lint:install.
+  GOLANGCI_LINT: ./bin/golangci-lint{{exeExt}}
   VERSION:
     sh: git describe --tags --always --dirty 2>/dev/null || echo dev
 
@@ -15,19 +16,26 @@ tasks:
     silent: true
 
   dev:
-    desc: Run the bot locally from source (reads .env), debug logging
-    env:
-      LOG_LEVEL: '{{.LOG_LEVEL | default "debug"}}'
+    desc: Run the bot locally from source (tokens from .env, settings from settings.json; log level there)
     cmds:
       - go run -ldflags "-X main.version={{.VERSION}}" ./cmd/bot
 
+  lint:install:
+    desc: Download the pinned golangci-lint release binary into bin/ (checksum-verified by the official script)
+    status:
+      - '{{.GOLANGCI_LINT}} version 2>/dev/null | grep -q "version {{trimPrefix "v" .GOLANGCI_LINT_VERSION}} "'
+    cmds:
+      - curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b ./bin {{.GOLANGCI_LINT_VERSION}}
+
   lint:
     desc: Run golangci-lint (same version as CI)
+    deps: [lint:install]
     cmds:
       - "{{.GOLANGCI_LINT}} run ./..."
 
   fmt:
     desc: Format code with golangci-lint formatters (gofmt, goimports)
+    deps: [lint:install]
     cmds:
       - "{{.GOLANGCI_LINT}} fmt ./..."
 

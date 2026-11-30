@@ -90,7 +90,7 @@ testdata/                — сохранённые ответы Kaspi / Apify /
 
 ## Команды
 
-Основной способ — [Taskfile.yml](Taskfile.yml) (нужен [task](https://taskfile.dev)). Линтер запускается через `go run` нужной версии, отдельно ставить его не надо.
+Основной способ — [Taskfile.yml](Taskfile.yml) (нужен [task](https://taskfile.dev)). Линтер — готовый бинарник golangci-lint закреплённой версии в `bin/` проекта: `task lint` сам скачивает его при первом запуске (`task lint:install`, официальный скрипт с проверкой контрольной суммы; нужны `curl` и `sh`, то есть Linux/WSL/macOS).
 
 ```powershell
 task dev
@@ -122,7 +122,7 @@ task apifycheck -- -yes-spend "https://kaspi.kz/shop/p/-182357521/?c=710000000"
 
 `apifycheck` платный: один реальный вызов Apify (цена растёт с `-max`, по умолчанию 5), без `-yes-spend` отказывается работать. Запускаем только по явной просьбе пользователя.
 
-Без task: `go run ./cmd/bot`, `go test ./...`, `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...`.
+Без task: `go run ./cmd/bot`, `go test ./...`, `./bin/golangci-lint run ./...` (бинарник ставится через `task lint:install`; в крайнем случае `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...` — медленно, собирает линтер из исходников).
 
 Перед тем как закончить изменение кода: `task check` (golangci-lint + тесты) должен проходить — CI запускает то же самое.
 
