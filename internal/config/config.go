@@ -39,9 +39,9 @@ func (c Config) IsAllowed(userID int64) bool {
 const (
 	defaultCity     = "710000000"
 	defaultMaxItems = 10
-	// A Telegram rich message holds at most 50 media: one Kaspi photo plus
-	// one thumbnail per 1688 offer.
-	maxItemsLimit = 49
+	// A Telegram rich message holds at most 500 blocks, and each table row
+	// counts as one. 100 rows leave plenty of room and cap the Apify bill.
+	maxItemsLimit = 100
 )
 
 // Load reads the configuration from the environment. Missing tokens are not

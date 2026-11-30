@@ -145,14 +145,14 @@ func TestCosts(t *testing.T) {
 func TestMaxItems(t *testing.T) {
 	t.Setenv("ALLOWED_USER_IDS", "")
 	t.Setenv("LOG_LEVEL", "")
-	for raw, want := range map[string]int{"1": 1, "25": 25, "49": 49} {
+	for raw, want := range map[string]int{"1": 1, "25": 25, "100": 100} {
 		t.Setenv("APIFY_MAX_ITEMS", raw)
 		cfg, err := Load()
 		if err != nil || cfg.ApifyMaxItems != want {
 			t.Errorf("APIFY_MAX_ITEMS=%s: got %d, %v", raw, cfg.ApifyMaxItems, err)
 		}
 	}
-	for _, raw := range []string{"abc", "0", "50", "-1"} {
+	for _, raw := range []string{"abc", "0", "101", "-1"} {
 		t.Setenv("APIFY_MAX_ITEMS", raw)
 		if _, err := Load(); err == nil {
 			t.Errorf("APIFY_MAX_ITEMS=%s: expected error", raw)
