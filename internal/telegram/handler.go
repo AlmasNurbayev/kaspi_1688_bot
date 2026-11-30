@@ -35,6 +35,8 @@ type Sender interface {
 
 // KaspiClient is implemented by *kaspi.Client.
 type KaspiClient interface {
+	// ResolveLink parses a product link, following short app links (l.kaspi.kz).
+	ResolveLink(ctx context.Context, raw, defaultCity string) (kaspi.Link, error)
 	GetProduct(ctx context.Context, l kaspi.Link) (kaspi.Product, error)
 	GetMinPrice(ctx context.Context, l kaspi.Link) (kaspi.MinPrice, error)
 }

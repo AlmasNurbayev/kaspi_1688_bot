@@ -18,6 +18,9 @@ import (
 
 const statusText = "🔎 Ищу на 1688… это может занять до нескольких минут"
 
+// resolveTimeout bounds following a short app link (l.kaspi.kz).
+const resolveTimeout = 15 * time.Second
+
 // Delivery paths, logged as "delivery".
 const (
 	deliveryRich         = "rich"
@@ -65,10 +68,17 @@ func (h *Handler) handleLink(ctx context.Context, msg *models.Message, rawURL st
 	userID, chatID := msg.From.ID, msg.Chat.ID
 	st := h.settings.Settings()
 
-	link, err := kaspi.ParseURL(rawURL, st.KaspiDefaultCity)
-	if err != nil {
+	rctx, cancel := context.WithTimeout(ctx, resolveTimeout)
+	link, err := h.kaspi.ResolveLink(rctx, rawURL, st.KaspiDefaultCity)
+	cancel()
+	switch {
+	case errors.Is(err, kaspi.ErrNotProductLink):
 		h.log.Info("not a kaspi product link", slog.Int64("user_id", userID), slog.Any("error", err))
-		h.reply(ctx, chatID, "Это не ссылка на страницу товара Kaspi. Пришлите ссылку вида https://kaspi.kz/shop/p/...-123456/")
+		h.reply(ctx, chatID, "Это не ссылка на товар Kaspi. Пришлите ссылку на товар — из приложения («Поделиться») или вида https://kaspi.kz/shop/p/...-123456/")
+		return
+	case err != nil:
+		h.log.Warn("kaspi short link resolution failed", slog.Int64("user_id", userID), slog.Any("error", err))
+		h.reply(ctx, chatID, "Не удалось открыть короткую ссылку Kaspi. Попробуйте ещё раз или пришлите полную ссылку на товар.")
 		return
 	}
 

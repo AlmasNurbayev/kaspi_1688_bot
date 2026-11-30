@@ -201,9 +201,24 @@ type fakeKaspi struct {
 	productErr error
 	price      kaspi.MinPrice
 	priceErr   error
+	// shortLinks maps a short app link to the full product link it redirects to.
+	shortLinks map[string]string
+	resolveErr error
 
 	mu    sync.Mutex
 	calls int
+}
+
+// ResolveLink parses full links like the real client and serves short links
+// from shortLinks.
+func (f *fakeKaspi) ResolveLink(_ context.Context, raw, defaultCity string) (kaspi.Link, error) {
+	if f.resolveErr != nil {
+		return kaspi.Link{}, f.resolveErr
+	}
+	if full, ok := f.shortLinks[raw]; ok {
+		raw = full
+	}
+	return kaspi.ParseURL(raw, defaultCity)
 }
 
 func (f *fakeKaspi) GetProduct(context.Context, kaspi.Link) (kaspi.Product, error) {

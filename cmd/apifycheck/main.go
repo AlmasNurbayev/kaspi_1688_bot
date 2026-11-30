@@ -112,11 +112,12 @@ func resolveImage(ctx context.Context, target string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	link, err := kaspi.ParseURL(target, settings.KaspiDefaultCity)
+	kc := kaspi.New()
+	link, err := kc.ResolveLink(ctx, target, settings.KaspiDefaultCity) // full or short app link
 	if err != nil {
 		return "", err
 	}
-	product, err := kaspi.New().GetProduct(ctx, link)
+	product, err := kc.GetProduct(ctx, link)
 	if err != nil {
 		return "", err
 	}

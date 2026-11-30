@@ -30,14 +30,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	link, err := kaspi.ParseURL(os.Args[1], settings.KaspiDefaultCity)
-	if err != nil {
-		return err
-	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	c := kaspi.New()
+
+	// Full links and short app links (l.kaspi.kz) both work.
+	link, err := c.ResolveLink(ctx, os.Args[1], settings.KaspiDefaultCity)
+	if err != nil {
+		return err
+	}
 
 	product, err := c.GetProduct(ctx, link)
 	if err != nil {

@@ -164,9 +164,35 @@ func TestUnknownCommandAndNoLink(t *testing.T) {
 	e.say(allowedUser, "https://example.com/shop/p/foo-123456/")
 	mustContain(t, e.sender.lastText(t), "Пришлите ссылку на товар Kaspi")
 	e.say(allowedUser, "https://kaspi.kz/shop/c/smartphones/")
-	mustContain(t, e.sender.lastText(t), "Это не ссылка на страницу товара Kaspi")
+	mustContain(t, e.sender.lastText(t), "Это не ссылка на товар Kaspi")
 	if e.search.callCount() != 0 || e.kaspi.calls != 0 {
 		t.Error("nothing should have been searched")
+	}
+}
+
+func TestSearchShortAppLink(t *testing.T) {
+	e := newEnv(t)
+	const short = "https://l.kaspi.kz/shop/Fo8hHtMwWVXY8aj?sessionId=abc"
+	e.kaspi.shortLinks = map[string]string{short: "https://kaspi.kz/shop/p/x-109552186/?c=750000000&ref=shared_link"}
+	e.say(allowedUser, "Посмотри "+short)
+
+	calls := e.sender.all()
+	if len(calls) < 2 || calls[1].Rich == nil {
+		t.Fatalf("expected a rich result, got %+v", calls)
+	}
+	h := calls[1].Rich.Blocks[0].InputRichBlockSectionHeading
+	if h.Text.RichTextURL == nil || h.Text.RichTextURL.URL != "https://kaspi.kz/shop/p/-109552186/?c=750000000" {
+		t.Errorf("heading link: %+v", h.Text)
+	}
+}
+
+func TestSearchShortLinkResolveFailure(t *testing.T) {
+	e := newEnv(t)
+	e.kaspi.resolveErr = errors.New("connection reset")
+	e.say(allowedUser, "https://l.kaspi.kz/shop/Fo8hHtMwWVXY8aj")
+	mustContain(t, e.sender.lastText(t), "Не удалось открыть короткую ссылку Kaspi")
+	if e.search.callCount() != 0 {
+		t.Error("Apify must not be called")
 	}
 }
 
