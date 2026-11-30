@@ -1,0 +1,87 @@
+# CLAUDE.md
+
+Telegram-бот: пользователь присылает ссылку на товар Kaspi.kz, бот ищет похожие товары на 1688.com по картинке (через Apify) и присылает сравнение цен и рентабельность.
+
+Требования описаны в [README.md](README.md), план разработки — в [docs/PLAN.md](docs/PLAN.md).
+
+## Стек
+
+- Go 1.27.4 (`go.mod`). Если локально стоит более старый Go, при `GOTOOLCHAIN=auto` нужный тулчейн скачивается сам. Один бинарник, БД нет.
+- Telegram: `github.com/go-telegram/bot` не ниже v1.31.0 — нужен `SendRichMessage` (Bot API 10.1+).
+- Логи: `log/slog`, JSON в stdout, уровень из `LOG_LEVEL`.
+- Внешние HTTP API вызываем через стандартный `net/http`, без SDK.
+- Конфиг — переменные окружения, локально `.env` (в git не попадает, шаблон — `.env.example`).
+
+## Внешние API (подробности в docs/)
+
+| Что | Ручка | Документ |
+|---|---|---|
+| Цены Kaspi | `POST https://kaspi.kz/yml/offer-view/offers/{sku}` | [docs/kaspi_public_api.md](docs/kaspi_public_api.md) |
+| Картинки и название Kaspi | `GET https://kaspi.kz/shop/p/-{sku}/?c={city}` → JSON `BACKEND.components.item` в HTML | [docs/kaspi_public_api.md](docs/kaspi_public_api.md) |
+| Поиск на 1688 по картинке | `POST https://api.apify.com/v2/acts/unitbytes~1688-image-search-scraper/run-sync-get-dataset-items` | [docs/apify.md](docs/apify.md) |
+| Курс USD/KZT | `https://nationalbank.kz/rss/get_rates.cfm?fdate=DD.MM.YYYY` (XML), запасной — `https://open.er-api.com/v6/latest/USD` | — |
+
+Что важно знать про эти API:
+
+- Kaspi без браузерного `User-Agent` рвёт соединение, а `offers` без `Referer` отвечает 403. API неофициальный, поэтому парсеры держим изолированно в `internal/kaspi` и покрываем тестами на фикстурах.
+- Предложения Kaspi приходят отсортированными по цене: минимум — `offers[0].price`. Цена зависит от города (`c` в ссылке; 710000000 — Астана, 750000000 — Алматы).
+- Apify синхронный, отвечает десятки секунд (лимит run-sync — 300 с), и **каждый вызов стоит денег** (цена зависит от `maxItems`). В тестах и при отладке Apify не вызываем: используем фикстуру `testdata/apify_*.json`. Реальный вызов — только по явной просьбе пользователя.
+- Цены 1688 приходят в CNY (`price`) и в USD (`tieredPrices[].priceUsd`). По ТЗ пересчитываем через USD: `priceUsd × USD/KZT`.
+- Картинки `img.alicdn.com` приходят в формате webp, даже если URL кончается на `.jpg`. Превью — суффикс `_220x220.jpg`.
+
+## Структура
+
+Готово: `internal/config`, `internal/kaspi`, `cmd/kaspicheck`. Остальное — по плану.
+
+```
+cmd/bot/main.go          — точка входа: конфиг, запуск бота
+cmd/kaspicheck           — ручная проверка клиента Kaspi на живом сайте
+internal/config          — чтение env и .env
+internal/kaspi           — разбор ссылки, страница товара, предложения
+internal/apify           — клиент 1688 image search
+internal/fx              — курс USD/KZT с кэшем
+internal/compare         — расчёт: мин. цены, перевод в тенге, рентабельность
+internal/telegram        — хендлеры и форматирование ответа
+testdata/                — сохранённые ответы Kaspi / Apify / НБК
+```
+
+## Формулы
+
+- `kaspi_min` — минимальная цена Kaspi в тенге.
+- `c1688_kzt = priceUsd × usd_kzt`, где `priceUsd` — цена за **минимальную партию**: уровень `tieredPrices` с наименьшим `minQuantity`. Размер партии (`minQuantity`, иначе `minOrderQuantity`) показываем в ответе.
+- Рентабельность: `(kaspi_min − c1688_kzt) / c1688_kzt × 100%`. Доставка, комиссия Kaspi и пошлины пока не учитываются (см. план).
+
+## Ответ бота
+
+Один `sendRichMessage` из блоков: заголовок со ссылкой на Kaspi → фото Kaspi → таблица (`№ | Товар | Цена 1688, ₸ | Мин. партия | Рентабельность`, первая строка — Kaspi) → коллаж превью 1688 с подписями «№N».
+Картинки в ячейки таблицы Telegram не пускает, поэтому они идут отдельными блоками, а номера связывают их со строками таблицы. Подробности — в этапе 5 [docs/PLAN.md](docs/PLAN.md).
+
+## Доступ
+
+Поиск разрешён только пользователям из `ALLOWED_USER_IDS` (Telegram user id через запятую). Пустой список — бот не стартует (`Config.RequireBot`). Проверка — `Config.IsAllowed(from.ID)` в middleware.
+
+## Команды
+
+```powershell
+go run ./cmd/kaspicheck "https://kaspi.kz/shop/p/-182357521/?c=710000000"
+```
+
+```powershell
+go run ./cmd/bot
+```
+
+```powershell
+go test ./...
+```
+
+```powershell
+go vet ./...
+```
+
+## Соглашения
+
+- Код и комментарии на английском, ответы бота и документация — на русском.
+- Токены (`TOKEN_APIFY`, `TELEGRAM_BOT_TOKEN`) берём только из env. Не логировать и не коммитить их.
+- У каждого внешнего вызова свой `context` с таймаутом. Ошибки оборачиваем через `fmt.Errorf("kaspi offers: %w", err)`.
+- Логируем только через `slog` (не `log`/`fmt.Println`). Логгер передаём явно (`*slog.Logger` в конструкторах), поля пишем ключ-значение: `slog.Int64("user_id", …)`, `"sku"`, `"city"`, `"duration"`. Токены, тексты ответов API и сообщения пользователей целиком в лог не пишем. Исключение — CLI-утилиты в `cmd/` вроде `kaspicheck`: они печатают результат через `fmt`.
+- Тесты не ходят в сеть: HTTP-клиенты принимают `baseURL` и `*http.Client`, в тестах подставляем `httptest.Server`.

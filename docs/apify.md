@@ -1,6 +1,7 @@
 Получить ссылки на товары 1688 -
 POST - https://api.apify.com/v2/acts/unitbytes~1688-image-search-scraper/run-sync-get-dataset-items
 
+Синхронная ручка - выполняется долго
 Заголовок - Authorization - Bearer {токен}
 
 тело запроса -
