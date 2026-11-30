@@ -97,10 +97,66 @@ func TestLogLevel(t *testing.T) {
 	}
 }
 
-func TestLoadInvalidMaxItems(t *testing.T) {
-	t.Setenv("APIFY_MAX_ITEMS", "abc")
-	if _, err := Load(); err == nil {
-		t.Error("expected error for invalid APIFY_MAX_ITEMS")
+func TestCosts(t *testing.T) {
+	t.Setenv("APIFY_MAX_ITEMS", "")
+	t.Setenv("ALLOWED_USER_IDS", "")
+	t.Setenv("LOG_LEVEL", "")
+	set := func(commission, cargoPct, perUnit, fx string) {
+		t.Setenv("KASPI_COMMISSION_PCT", commission)
+		t.Setenv("CARGO_PCT", cargoPct)
+		t.Setenv("CARGO_KZT_PER_UNIT", perUnit)
+		t.Setenv("FX_MARKUP_PCT", fx)
+	}
+
+	set("", "", "", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Costs.HasExpenses() || cfg.Costs.FXMarkupPct != 0.5 {
+		t.Errorf("defaults: want no expenses and 0.5%% FX markup, got %+v", cfg.Costs)
+	}
+
+	set("12,5", "20", "500.5", "0")
+	if cfg, err = Load(); err != nil {
+		t.Fatal(err)
+	}
+	c := cfg.Costs
+	if c.KaspiCommissionPct != 12.5 || c.CargoPct != 20 || c.CargoKZTPerUnit != 500.5 || c.FXMarkupPct != 0 || !c.HasExpenses() {
+		t.Errorf("unexpected costs: %+v", c)
+	}
+
+	for _, bad := range [][4]string{
+		{"100", "", "", ""},
+		{"-1", "", "", ""},
+		{"abc", "", "", ""},
+		{"", "1001", "", ""},
+		{"", "", "-5", ""},
+		{"", "", "NaN", ""},
+		{"", "", "", "21"},
+	} {
+		set(bad[0], bad[1], bad[2], bad[3])
+		if _, err := Load(); err == nil {
+			t.Errorf("expected error for %v", bad)
+		}
+	}
+}
+
+func TestMaxItems(t *testing.T) {
+	t.Setenv("ALLOWED_USER_IDS", "")
+	t.Setenv("LOG_LEVEL", "")
+	for raw, want := range map[string]int{"1": 1, "25": 25, "49": 49} {
+		t.Setenv("APIFY_MAX_ITEMS", raw)
+		cfg, err := Load()
+		if err != nil || cfg.ApifyMaxItems != want {
+			t.Errorf("APIFY_MAX_ITEMS=%s: got %d, %v", raw, cfg.ApifyMaxItems, err)
+		}
+	}
+	for _, raw := range []string{"abc", "0", "50", "-1"} {
+		t.Setenv("APIFY_MAX_ITEMS", raw)
+		if _, err := Load(); err == nil {
+			t.Errorf("APIFY_MAX_ITEMS=%s: expected error", raw)
+		}
 	}
 }
 

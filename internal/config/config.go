@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/AlmasNurbayev/kaspi_1688_bot/internal/compare"
 )
 
 // Config holds all runtime settings.
@@ -23,6 +25,10 @@ type Config struct {
 	// Every search costs money on Apify, so an empty list means nobody.
 	AllowedUserIDs []int64
 	LogLevel       slog.Level // LOG_LEVEL: debug|info|warn|error, defaults to info
+
+	// Initial cost settings; see CostParams for env names, defaults and ranges.
+	// At runtime read them from a CostStore, since they can change from the bot.
+	Costs compare.Costs
 }
 
 // IsAllowed reports whether the Telegram user may run searches.
@@ -33,6 +39,9 @@ func (c Config) IsAllowed(userID int64) bool {
 const (
 	defaultCity     = "710000000"
 	defaultMaxItems = 10
+	// A Telegram rich message holds at most 50 media: one Kaspi photo plus
+	// one thumbnail per 1688 offer.
+	maxItemsLimit = 49
 )
 
 // Load reads the configuration from the environment. Missing tokens are not
@@ -49,8 +58,8 @@ func Load() (Config, error) {
 	}
 	if v := strings.TrimSpace(os.Getenv("APIFY_MAX_ITEMS")); v != "" {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > 100 {
-			return Config{}, fmt.Errorf("config: APIFY_MAX_ITEMS must be an integer in 1..100, got %q", v)
+		if err != nil || n < 1 || n > maxItemsLimit {
+			return Config{}, fmt.Errorf("config: APIFY_MAX_ITEMS must be an integer in 1..%d, got %q", maxItemsLimit, v)
 		}
 		cfg.ApifyMaxItems = n
 	}
@@ -63,6 +72,9 @@ func Load() (Config, error) {
 		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {
 			return Config{}, fmt.Errorf("config: LOG_LEVEL must be debug, info, warn or error, got %q", v)
 		}
+	}
+	if cfg.Costs, err = loadCosts(); err != nil {
+		return Config{}, err
 	}
 	return cfg, nil
 }
