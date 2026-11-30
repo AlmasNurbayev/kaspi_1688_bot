@@ -1,6 +1,8 @@
-# kaspi-1688-bot
+# kaspi_1688_bot
 
 Telegram-бот для поиска закупки на 1688. Вы присылаете ссылку на товар [Kaspi.kz](https://kaspi.kz). Бот находит похожие товары на [1688.com](https://www.1688.com) по картинке, пересчитывает их цены в тенге и показывает рентабельность перепродажи.
+
+Исходники — [github.com/AlmasNurbayev/kaspi_1688_bot](https://github.com/AlmasNurbayev/kaspi_1688_bot), образ — [hub.docker.com/r/almasnurbayev/kaspi_1688_bot](https://hub.docker.com/r/almasnurbayev/kaspi_1688_bot).
 
 ## Как это работает
 
@@ -129,7 +131,7 @@ task fxcheck
 
 Пошаговая инструкция: что и куда положить на VPS и какие команды выполнить — [docs/DEPLOY.md](docs/DEPLOY.md). Коротко:
 
-1. Тег `v*` запускает [.github/workflows/release.yml](.github/workflows/release.yml): линтер, тесты, затем образ `docker.io/<DOCKER_USERNAME>/kaspi-1688-bot` с тегами `1.2.3`, `1.2`, `v1.2.3` и `latest`. В секретах репозитория должны быть `DOCKER_USERNAME` и `DOCKER_PASSWORD` (лучше access token Docker Hub).
+1. Тег `v*` запускает [.github/workflows/release.yml](.github/workflows/release.yml): линтер, тесты, затем образ [`almasnurbayev/kaspi_1688_bot`](https://hub.docker.com/r/almasnurbayev/kaspi_1688_bot) в Docker Hub с тегами `1.2.3`, `1.2`, `v1.2.3` и `latest`. В секретах репозитория нужен только `DOCKER_PASSWORD` (access token Docker Hub).
 2. На VPS бот запускается через [deploy/docker-compose.yml](deploy/docker-compose.yml):
    - токены лежат в `deploy/.env`;
    - настройки — в `deploy/data/settings.json`; монтируется каталог `data`, его владельцем должен быть uid 10001;

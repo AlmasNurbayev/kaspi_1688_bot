@@ -8,10 +8,10 @@
 
 Образ собирает [.github/workflows/release.yml](../.github/workflows/release.yml) на тег `v*`: линтер, тесты, затем публикация в Docker Hub.
 
+Аккаунт Docker Hub — [`almasnurbayev`](https://hub.docker.com/repositories/almasnurbayev). Он записан прямо в workflow и в `deploy/docker-compose.yml`, поэтому из секретов нужен только пароль.
+
 1. В Docker Hub: **Account settings → Personal access tokens** — создайте токен с правами Read & Write.
-2. В GitHub: **репозиторий → Settings → Secrets and variables → Actions → New repository secret**:
-   - `DOCKER_USERNAME` — логин в Docker Hub;
-   - `DOCKER_PASSWORD` — токен из шага 1.
+2. В GitHub: **репозиторий → Settings → Secrets and variables → Actions → New repository secret** — `DOCKER_PASSWORD` со значением токена из шага 1. Секрет `DOCKER_USERNAME` больше не используется.
 3. Закоммитьте изменения, затем поставьте тег и запушьте его:
 
 ```bash
@@ -26,7 +26,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-4. Во вкладке **Actions** должен пройти workflow `release`. После него в Docker Hub появится образ `<логин>/kaspi-1688-bot` с тегами `0.1.0`, `0.1`, `v0.1.0` и `latest`.
+4. Во вкладке **Actions** должен пройти workflow `release`. После него в Docker Hub появится образ [`almasnurbayev/kaspi_1688_bot`](https://hub.docker.com/r/almasnurbayev/kaspi_1688_bot) с тегами `0.1.0`, `0.1`, `v0.1.0` и `latest`.
 
 Новый репозиторий в Docker Hub по умолчанию публичный. Секретов в образе нет: токены и настройки лежат только на сервере. Если сделаете репозиторий приватным, на VPS понадобится `docker login`.
 
@@ -41,7 +41,7 @@ curl -fsSL https://get.docker.com | sh
 Создайте каталог бота:
 
 ```bash
-sudo mkdir -p /opt/kaspi-1688-bot/data
+sudo mkdir -p /opt/kaspi_1688_bot/data
 ```
 
 ## 3. Разложить файлы
@@ -49,7 +49,7 @@ sudo mkdir -p /opt/kaspi-1688-bot/data
 На сервере должна получиться такая структура:
 
 ```
-/opt/kaspi-1688-bot/
+/opt/kaspi_1688_bot/
 ├── docker-compose.yml      ← deploy/docker-compose.yml из репозитория
 ├── .env                    ← токены, chmod 600
 └── data/                   ← владелец uid 10001
@@ -65,13 +65,13 @@ scp deploy/docker-compose.yml settings.example.json <user>@<vps-ip>:/tmp/
 Дальше на сервере:
 
 ```bash
-sudo mv /tmp/docker-compose.yml /opt/kaspi-1688-bot/ && sudo mv /tmp/settings.example.json /opt/kaspi-1688-bot/data/settings.json
+sudo mv /tmp/docker-compose.yml /opt/kaspi_1688_bot/ && sudo mv /tmp/settings.example.json /opt/kaspi_1688_bot/data/settings.json
 ```
 
 ### Токены — `.env`
 
 ```bash
-sudo nano /opt/kaspi-1688-bot/.env
+sudo nano /opt/kaspi_1688_bot/.env
 ```
 
 Содержимое:
@@ -79,23 +79,22 @@ sudo nano /opt/kaspi-1688-bot/.env
 ```
 TELEGRAM_BOT_TOKEN=123456:ABC...
 TOKEN_APIFY=apify_api_...
-DOCKER_USERNAME=<логин в Docker Hub>
 BOT_VERSION=0.1.0
 ```
 
-- `DOCKER_USERNAME` и `BOT_VERSION` читает только compose, бот их игнорирует.
+- `BOT_VERSION` читает только compose, бот его игнорирует.
 - Без `BOT_VERSION` берётся `latest`. С конкретной версией понятнее, что запущено, и проще откатиться.
 
 Закройте файл от чужих глаз:
 
 ```bash
-sudo chmod 600 /opt/kaspi-1688-bot/.env
+sudo chmod 600 /opt/kaspi_1688_bot/.env
 ```
 
 ### Настройки — `data/settings.json`
 
 ```bash
-sudo nano /opt/kaspi-1688-bot/data/settings.json
+sudo nano /opt/kaspi_1688_bot/data/settings.json
 ```
 
 Что заполнить:
@@ -108,7 +107,7 @@ sudo nano /opt/kaspi-1688-bot/data/settings.json
 Контейнер работает от пользователя uid 10001, а `/set` заменяет файл через rename. Поэтому каталог `data` должен принадлежать этому пользователю:
 
 ```bash
-sudo chown -R 10001:10001 /opt/kaspi-1688-bot/data
+sudo chown -R 10001:10001 /opt/kaspi_1688_bot/data
 ```
 
 Монтируется именно **каталог** `data`, а не отдельный файл: при монтировании одного файла замена через rename не работает.
@@ -118,13 +117,13 @@ sudo chown -R 10001:10001 /opt/kaspi-1688-bot/data
 > **Важно:** у одного токена бота может работать только один экземпляр. Сначала остановите локальный `task dev`, иначе оба процесса будут получать от Telegram `409 Conflict`.
 
 ```bash
-cd /opt/kaspi-1688-bot && sudo docker compose up -d
+cd /opt/kaspi_1688_bot && sudo docker compose up -d
 ```
 
 Логи (JSON в stdout, хранятся до 5 файлов по 10 МБ):
 
 ```bash
-cd /opt/kaspi-1688-bot && sudo docker compose logs -f
+cd /opt/kaspi_1688_bot && sudo docker compose logs -f
 ```
 
 Проверьте в Telegram: `/myid`, `/settings`, затем одна ссылка Kaspi. Поиск платный: каждый запрос расходует деньги Apify.
@@ -137,7 +136,7 @@ cd /opt/kaspi-1688-bot && sudo docker compose logs -f
 2. На сервере поменяйте `BOT_VERSION` в `.env` и выполните:
 
 ```bash
-cd /opt/kaspi-1688-bot && sudo docker compose pull && sudo docker compose up -d
+cd /opt/kaspi_1688_bot && sudo docker compose pull && sudo docker compose up -d
 ```
 
 `data/settings.json` живёт на хосте, а не в образе, поэтому обновление его не трогает.
@@ -149,7 +148,7 @@ cd /opt/kaspi-1688-bot && sudo docker compose pull && sudo docker compose up -d
 ### Остановка
 
 ```bash
-cd /opt/kaspi-1688-bot && sudo docker compose down
+cd /opt/kaspi_1688_bot && sudo docker compose down
 ```
 
 При остановке бот получает SIGTERM и до 30 с (`stop_grace_period`) отправляет результаты уже оплаченных поисков.
@@ -161,6 +160,5 @@ cd /opt/kaspi-1688-bot && sudo docker compose down
 | Контейнер перезапускается, в логе ошибка про `allowed_user_ids` | список пуст — заполните `data/settings.json` |
 | В логе ошибка записи settings.json при `/set` | владелец каталога `data` не uid 10001 — повторите `chown` |
 | `409 Conflict` в логе | бот с тем же токеном запущен где-то ещё (например, `task dev`) |
-| `set DOCKER_USERNAME in .env` при `docker compose up` | в `.env` нет `DOCKER_USERNAME` |
-| `pull access denied` | неверный `DOCKER_USERNAME`/`BOT_VERSION` или приватный репозиторий без `docker login` |
+| `pull access denied` | такой версии нет (проверьте `BOT_VERSION` и [теги образа](https://hub.docker.com/r/almasnurbayev/kaspi_1688_bot/tags)) или репозиторий приватный, а `docker login` не сделан |
 | Бот отвечает «Проблема с аккаунтом Apify» или «закончились средства» | проверьте `TOKEN_APIFY` и баланс в [консоли Apify](https://console.apify.com/billing) |

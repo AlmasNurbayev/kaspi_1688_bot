@@ -1,8 +1,8 @@
 # Run on a VPS. Step-by-step guide (in Russian): docs/DEPLOY.md. Short version
-# (copy this directory to the server, e.g. /opt/kaspi-1688-bot/):
+# (copy this directory to the server, e.g. /opt/kaspi_1688_bot/):
 #
 #   1. Secrets: cp ../.env.example .env  — fill in TELEGRAM_BOT_TOKEN and TOKEN_APIFY,
-#      add DOCKER_USERNAME=<your Docker Hub user> (and BOT_VERSION=1.2.3 to pin a version).
+#      optionally add BOT_VERSION=1.2.3 to pin a version (default: latest).
 #      chmod 600 .env
 #   2. Settings: mkdir -p data && cp ../settings.example.json data/settings.json
 #      — set allowed_user_ids. (If the file is missing, the bot creates it with
@@ -13,13 +13,14 @@
 # Update: docker compose pull && docker compose up -d
 # data/settings.json lives on the host, not in the image, so updates keep it;
 # the bot itself rewrites it only when a value is changed with /set.
-name: kaspi-1688-bot
+name: kaspi_1688_bot
 
 services:
   bot:
-    image: docker.io/${DOCKER_USERNAME:?set DOCKER_USERNAME in .env}/kaspi-1688-bot:${BOT_VERSION:-latest}
+    # Keep in sync with IMAGE in .github/workflows/release.yml.
+    image: docker.io/almasnurbayev/kaspi_1688_bot:${BOT_VERSION:-latest}
     restart: unless-stopped
-    # Tokens only (plus DOCKER_USERNAME/BOT_VERSION, which the bot ignores).
+    # Tokens only (plus BOT_VERSION, which the bot ignores).
     env_file: .env
     environment:
       SETTINGS_PATH: /app/data/settings.json

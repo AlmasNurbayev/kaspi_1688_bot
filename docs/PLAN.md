@@ -129,7 +129,7 @@
 ### Этап 6. Запуск (≈0.5 дня) — 🟡 бот запускается локально (`task dev`); сборка образа, CI и деплой на VPS ещё не проверялись
 - ✅ Каркас `cmd/bot`: токены из окружения (локально — из `.env`), настройки из `settings.json` (`SETTINGS_PATH`, создаётся при первом запуске), JSON-логи `slog`, проверка конфига, завершение по SIGINT/SIGTERM. Telegram подключён в этапе 5: long polling, `setMyCommands`, при остановке идущие поиски получают отменённый контекст.
 - ✅ `Dockerfile` (сборка на `golang:1.27.4-alpine`, рантайм `alpine:3.24.4` + curl, tzdata, `TZ=Asia/Almaty`, uid 10001), `.dockerignore`.
-- ✅ GitHub Action `.github/workflows/release.yml`: тег `v*` → golangci-lint v2.15.0 и тесты → образ в Docker Hub (секреты `DOCKER_USERNAME`, `DOCKER_PASSWORD`).
+- ✅ GitHub Action `.github/workflows/release.yml`: тег `v*` → golangci-lint v2.15.0 и тесты → образ в Docker Hub (`docker.io/almasnurbayev/kaspi_1688_bot`, секрет `DOCKER_PASSWORD`).
 - ✅ `deploy/docker-compose.yml` для VPS: токены — `deploy/.env` через `env_file`, настройки — `deploy/data/settings.json` в томе.
 - ✅ `.golangci.yml` (v2) и `Taskfile.yml`: `dev`, `lint`, `lint:install`, `fmt`, `test`, `check`, `build`, `kaspicheck`, `fxcheck`, `apifycheck`, `docker:build`.
 - ✅ Пошаговая инструкция деплоя — [DEPLOY.md](DEPLOY.md).
