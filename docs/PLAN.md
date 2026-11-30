@@ -132,6 +132,7 @@
 - ✅ GitHub Action `.github/workflows/release.yml`: тег `v*` → golangci-lint v2.15.0 и тесты → образ в Docker Hub (секреты `DOCKER_USERNAME`, `DOCKER_PASSWORD`).
 - ✅ `deploy/docker-compose.yml` для VPS: токены — `deploy/.env` через `env_file`, настройки — `deploy/data/settings.json` в томе.
 - ✅ `.golangci.yml` (v2) и `Taskfile.yml`: `dev`, `lint`, `lint:install`, `fmt`, `test`, `check`, `build`, `kaspicheck`, `fxcheck`, `apifycheck`, `docker:build`.
+- ✅ Пошаговая инструкция деплоя — [DEPLOY.md](DEPLOY.md).
 - Не проверено: сборка образа (Docker на машине разработки теперь есть — можно `task docker:build`), сам workflow — проверится первым тегом, деплой через compose на VPS.
 - `slog.NewJSONHandler` в stdout, уровень из `log_level` в settings.json; graceful shutdown по сигналу.
 - В лог пишем на каждый запрос: user id, sku, город, длительность каждого шага (Kaspi, Apify, курс), число найденных предложений, ошибки. Токены и полные ответы API в лог не пишем.

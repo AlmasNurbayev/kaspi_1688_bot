@@ -1,4 +1,5 @@
-# Run on a VPS (copy this directory to the server, e.g. /opt/kaspi-1688-bot/):
+# Run on a VPS. Step-by-step guide (in Russian): docs/DEPLOY.md. Short version
+# (copy this directory to the server, e.g. /opt/kaspi-1688-bot/):
 #
 #   1. Secrets: cp ../.env.example .env  — fill in TELEGRAM_BOT_TOKEN and TOKEN_APIFY,
 #      add DOCKER_USERNAME=<your Docker Hub user> (and BOT_VERSION=1.2.3 to pin a version).

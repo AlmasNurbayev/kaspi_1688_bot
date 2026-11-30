@@ -131,7 +131,7 @@ task apifycheck -- -yes-spend "https://kaspi.kz/shop/p/-182357521/?c=710000000"
 
 - [Dockerfile](Dockerfile): сборка на `golang:1.27.4-alpine`, рантайм на `alpine:3.24.4` с `curl`, `tzdata` и `TZ=Asia/Almaty` (UTC+5). Пользователь — uid 10001. Версия передаётся через `--build-arg VERSION` в `main.version`.
 - [.github/workflows/release.yml](.github/workflows/release.yml): на тег `v*` — golangci-lint и тесты, затем сборка и пуш `docker.io/$DOCKER_USERNAME/kaspi-1688-bot` с тегами `1.2.3`, `1.2`, `v1.2.3` и `latest`. Секреты репозитория: `DOCKER_USERNAME`, `DOCKER_PASSWORD` (лучше access token Docker Hub). Версию golangci-lint держим одинаковой в workflow и Taskfile.
-- [deploy/docker-compose.yml](deploy/docker-compose.yml) — запуск на VPS, инструкция в комментарии вверху файла.
+- [deploy/docker-compose.yml](deploy/docker-compose.yml) — запуск на VPS; пошаговая инструкция — [docs/DEPLOY.md](docs/DEPLOY.md), краткая — в комментарии вверху compose-файла. Меняя деплой, обновляй оба места.
 - В контейнере токены приходят из `deploy/.env` через `env_file`, настройки лежат в `/app/data/settings.json` (`SETTINGS_PATH`). Том — **каталог** `deploy/data`, а не отдельный файл: `/set` заменяет файл через rename. Каталог на хосте должен принадлежать uid 10001.
 
 ## Соглашения

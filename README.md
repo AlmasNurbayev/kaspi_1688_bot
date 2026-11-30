@@ -127,8 +127,10 @@ task fxcheck
 
 ## Деплой
 
+Пошаговая инструкция: что и куда положить на VPS и какие команды выполнить — [docs/DEPLOY.md](docs/DEPLOY.md). Коротко:
+
 1. Тег `v*` запускает [.github/workflows/release.yml](.github/workflows/release.yml): линтер, тесты, затем образ `docker.io/<DOCKER_USERNAME>/kaspi-1688-bot` с тегами `1.2.3`, `1.2`, `v1.2.3` и `latest`. В секретах репозитория должны быть `DOCKER_USERNAME` и `DOCKER_PASSWORD` (лучше access token Docker Hub).
-2. На VPS бот запускается через [deploy/docker-compose.yml](deploy/docker-compose.yml). Пошаговая инструкция — в комментарии в начале файла. Коротко:
+2. На VPS бот запускается через [deploy/docker-compose.yml](deploy/docker-compose.yml):
    - токены лежат в `deploy/.env`;
    - настройки — в `deploy/data/settings.json`; монтируется каталог `data`, его владельцем должен быть uid 10001;
    - обновление: `docker compose pull && docker compose up -d`. Настройки живут на хосте, поэтому обновление их не трогает.
@@ -138,6 +140,7 @@ task fxcheck
 ## Документация
 
 - [CLAUDE.md](CLAUDE.md) — соглашения, структура кода, формулы.
+- [docs/DEPLOY.md](docs/DEPLOY.md) — запуск на VPS пошагово.
 - [docs/PLAN.md](docs/PLAN.md) — план разработки, принятые решения, что осталось проверить.
 - [docs/kaspi_public_api.md](docs/kaspi_public_api.md) — неофициальное API Kaspi: цены, страница товара, короткие ссылки.
 - [docs/apify.md](docs/apify.md) — поиск на 1688 через Apify: запрос, ответ, ошибки, курс.
