@@ -4,8 +4,9 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-// headingSize is the size of the product heading block.
-const headingSize = 2
+// headingSize is the size of the product heading block: 1 (largest) to 6
+// (smallest), like <h1>..<h6>. Size 2 looked too large in the client.
+const headingSize = 4
 
 // BuildRichMessage lays the report out as Telegram rich message blocks:
 //
