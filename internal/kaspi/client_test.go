@@ -36,7 +36,7 @@ func TestGetProduct(t *testing.T) {
 		if !strings.Contains(r.UserAgent(), "Mozilla") {
 			t.Errorf("browser user agent expected, got %q", r.UserAgent())
 		}
-		w.Write(page)
+		_, _ = w.Write(page)
 	}))
 	defer srv.Close()
 
@@ -73,7 +73,7 @@ func TestGetMinPrice(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID != sku || req.CityID != "710000000" {
 			t.Errorf("bad request body %+v, %v", req, err)
 		}
-		w.Write(fixtures[sku])
+		_, _ = w.Write(fixtures[sku])
 	}))
 	defer srv.Close()
 	c := newTestClient(srv)
@@ -117,7 +117,7 @@ func TestRetries(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		w.Write([]byte(`{"offers":[{"price":5}],"offersCount":1}`))
+		_, _ = w.Write([]byte(`{"offers":[{"price":5}],"offersCount":1}`))
 	}))
 	defer srv.Close()
 

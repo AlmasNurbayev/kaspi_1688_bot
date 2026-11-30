@@ -1,0 +1,55 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - copyloopvar
+    - errorlint
+    - forbidigo
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - sloglint
+    - unconvert
+    - usestdlibvars
+  settings:
+    forbidigo:
+      # CLAUDE.md: log only through slog; plain printing is for cmd/ CLIs.
+      forbid:
+        - pattern: ^(fmt\.Print.*|print|println)$
+          msg: use log/slog (plain printing is allowed only in cmd/)
+        - pattern: ^log\.(Print|Fatal|Panic).*$
+          msg: use log/slog
+    sloglint:
+      kv-only: false
+      attr-only: false
+      no-global: ""
+      context: ""
+      static-msg: true
+      key-naming-case: snake
+    gosec:
+      excludes:
+        - G104 # unchecked errors are errcheck's job (with the std-error-handling preset)
+        - G304 # file paths come from our own config (.env, fixtures)
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      - path: ^cmd/
+        linters: [forbidigo]
+      - path: _test\.go$
+        linters: [gosec, noctx, bodyclose]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/AlmasNurbayev/kaspi_1688_bot

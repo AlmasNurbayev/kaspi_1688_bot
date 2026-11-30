@@ -3,7 +3,6 @@ package fx
 import (
 	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"math"
 	"net/http"
@@ -27,7 +26,7 @@ func readFixture(t *testing.T, name string) []byte {
 	return b
 }
 
-func testLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+func testLogger() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
 // fakeClock is a manually advanced clock.
 type fakeClock struct {
@@ -195,7 +194,7 @@ func TestRatesFromNBK(t *testing.T) {
 			return
 		}
 		gotFdate, gotUA = r.URL.Query().Get("fdate"), r.UserAgent()
-		w.Write(xmlBody)
+		_, _ = w.Write(xmlBody)
 	}))
 	defer nbk.Close()
 	erapi := failServer(t, "erapi")
@@ -223,7 +222,7 @@ func TestRatesUsesAlmatyDate(t *testing.T) {
 	var fdates []string
 	nbk := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fdates = append(fdates, r.URL.Query().Get("fdate"))
-		w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
+		_, _ = w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
 	}))
 	defer nbk.Close()
 	erapi := failServer(t, "erapi")
@@ -247,10 +246,10 @@ func TestNBKWalksBackDays(t *testing.T) {
 		fdates = append(fdates, fd)
 		mu.Unlock()
 		if fd == "28.11.2026" {
-			w.Write([]byte(nbkXML("28.11.2026", "1", "457.50")))
+			_, _ = w.Write([]byte(nbkXML("28.11.2026", "1", "457.50")))
 			return
 		}
-		w.Write([]byte(emptyNBK))
+		_, _ = w.Write([]byte(emptyNBK))
 	}))
 	defer nbk.Close()
 	erapi := failServer(t, "erapi")
@@ -277,11 +276,11 @@ func TestNBKEmptyForAWeekFallsBack(t *testing.T) {
 	var nbkCalls atomic.Int32
 	nbk := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		nbkCalls.Add(1)
-		w.Write([]byte(emptyNBK))
+		_, _ = w.Write([]byte(emptyNBK))
 	}))
 	defer nbk.Close()
 	erapi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write(readFixture(t, "erapi_latest_usd.json"))
+		_, _ = w.Write(readFixture(t, "erapi_latest_usd.json"))
 	}))
 	defer erapi.Close()
 
@@ -307,7 +306,7 @@ func TestFallbackWhenNBKDown(t *testing.T) {
 			return
 		}
 		gotUA = r.UserAgent()
-		w.Write(readFixture(t, "erapi_latest_usd.json"))
+		_, _ = w.Write(readFixture(t, "erapi_latest_usd.json"))
 	}))
 	defer erapi.Close()
 
@@ -328,11 +327,11 @@ func TestFallbackWhenNBKDown(t *testing.T) {
 
 func TestFallbackWhenNBKReturnsGarbage(t *testing.T) {
 	nbk := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(nbkXML("30.11.2026", "1", "4580000")))
+		_, _ = w.Write([]byte(nbkXML("30.11.2026", "1", "4580000")))
 	}))
 	defer nbk.Close()
 	erapi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write(readFixture(t, "erapi_latest_usd.json"))
+		_, _ = w.Write(readFixture(t, "erapi_latest_usd.json"))
 	}))
 	defer erapi.Close()
 
@@ -352,7 +351,7 @@ func TestRetryOnServerError(t *testing.T) {
 			http.Error(w, "boom", http.StatusBadGateway)
 			return
 		}
-		w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
+		_, _ = w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
 	}))
 	defer nbk.Close()
 	erapi := failServer(t, "erapi")
@@ -385,7 +384,7 @@ func TestBothDownServesStale(t *testing.T) {
 			http.Error(w, "down", http.StatusServiceUnavailable)
 			return
 		}
-		w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
+		_, _ = w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
 	}))
 	defer nbk.Close()
 	erapi := downServer()
@@ -413,7 +412,7 @@ func TestCacheTTL(t *testing.T) {
 	var calls atomic.Int32
 	nbk := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
+		_, _ = w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
 	}))
 	defer nbk.Close()
 	erapi := failServer(t, "erapi")
@@ -451,7 +450,7 @@ func TestConcurrentColdCacheFetchesOnce(t *testing.T) {
 	nbk := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		time.Sleep(20 * time.Millisecond)
-		w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
+		_, _ = w.Write([]byte(nbkXML("30.11.2026", "1", "458.13")))
 	}))
 	defer nbk.Close()
 	erapi := failServer(t, "erapi")

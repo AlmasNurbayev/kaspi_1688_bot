@@ -105,7 +105,7 @@ func WithRetries(n int, delay time.Duration) Option {
 // one retry per request.
 func New(logger *slog.Logger, opts ...Option) *Client {
 	if logger == nil {
-		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+		logger = slog.New(slog.DiscardHandler)
 	}
 	c := &Client{
 		log:        logger,

@@ -1,0 +1,31 @@
+# Run on a VPS:
+#   1. Copy this directory to the server, e.g. /opt/kaspi-1688-bot/.
+#   2. mkdir -p data && cp ../.env.example data/.env  — then fill in the tokens.
+#   3. chown -R 10001:10001 data && chmod 600 data/.env  (the container runs as uid 10001).
+#   4. DOCKER_USERNAME=<your Docker Hub user> docker compose up -d
+#      (or put DOCKER_USERNAME / BOT_VERSION into deploy/.env next to this file).
+#
+# Settings live in data/.env and are read by the bot itself. Do NOT pass them via
+# env_file/environment: process env wins over data/.env, so values changed with
+# /set would be lost on restart.
+name: kaspi-1688-bot
+
+services:
+  bot:
+    image: docker.io/${DOCKER_USERNAME:?set DOCKER_USERNAME}/kaspi-1688-bot:${BOT_VERSION:-latest}
+    restart: unless-stopped
+    volumes:
+      # A directory, not a single file: /set replaces data/.env by rename.
+      - ./data:/app/data
+    environment:
+      DOTENV_PATH: /app/data/.env
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

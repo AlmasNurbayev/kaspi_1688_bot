@@ -63,7 +63,7 @@ type pageItem struct {
 func ParseProductPage(html []byte) (Product, error) {
 	raw, err := extractJSONObject(html, itemMarker)
 	if err != nil {
-		return Product{}, fmt.Errorf("%w: %v", ErrProductNotFound, err)
+		return Product{}, fmt.Errorf("%w: %w", ErrProductNotFound, err)
 	}
 	var item pageItem
 	if err := json.Unmarshal(raw, &item); err != nil {

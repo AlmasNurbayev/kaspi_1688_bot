@@ -102,10 +102,16 @@ Apify отвечает долго (до нескольких минут), поэ
   - webp-картинки alicdn как `photo` по URL. Если Telegram их не примет — загружать через `attach://` или конвертировать в JPEG.
   - Как rich message выглядит в клиентах. По сообщениям, некоторые Desktop/Web-клиенты пока показывают «unsupported message». Запасной вариант — второй ответ обычным HTML с `<pre>`-таблицей (включается флагом).
 
-### Этап 6. Запуск (≈0.5 дня)
+### Этап 6. Запуск (≈0.5 дня) — 🟡 инфраструктура готова, бота в ней пока нет
+- ✅ Каркас `cmd/bot`: читает `.env` из `DOTENV_PATH` (по умолчанию `.env`), JSON-логи `slog`, проверка конфига, завершение по SIGINT/SIGTERM. Telegram подключится в этапе 5.
+- ✅ `Dockerfile` (сборка на `golang:1.27.4-alpine`, рантайм `alpine:3.24.4` + curl, tzdata, `TZ=Asia/Almaty`, uid 10001), `.dockerignore`.
+- ✅ GitHub Action `.github/workflows/release.yml`: тег `v*` → golangci-lint v2.15.0 и тесты → образ в Docker Hub (секреты `DOCKER_USERNAME`, `DOCKER_PASSWORD`).
+- ✅ `deploy/docker-compose.yml` для VPS, настройки — в каталоге `deploy/data`.
+- ✅ `.golangci.yml` (v2) и `Taskfile.yml`: `dev`, `lint`, `fmt`, `test`, `check`, `build`, `kaspicheck`, `fxcheck`, `docker:build`.
+- Не проверено: сборка образа (на машине разработки нет Docker) и сам workflow — проверятся первым тегом.
 - `slog.NewJSONHandler` в stdout, уровень из `LOG_LEVEL`; graceful shutdown по сигналу.
 - В лог пишем на каждый запрос: user id, sku, город, длительность каждого шага (Kaspi, Apify, курс), число найденных предложений, ошибки. Токены и полные ответы API в лог не пишем.
-- `Dockerfile` (multi-stage, distroless) и long polling — вебхук и публичный адрес не нужны.
+- Long polling — вебхук и публичный адрес не нужны.
 
 ### Этап 7. Улучшения (по желанию)
 - Если нужна картинка прямо в строке таблицы: сервер рисует PNG-таблицу с превью и отправляет её фото-блоком.

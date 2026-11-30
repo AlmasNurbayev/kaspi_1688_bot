@@ -1,0 +1,63 @@
+# https://taskfile.dev — run `task` to list tasks.
+version: "3"
+
+vars:
+  # Keep in sync with .github/workflows/release.yml
+  GOLANGCI_LINT_VERSION: v2.15.0
+  GOLANGCI_LINT: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  dev:
+    desc: Run the bot locally from source (reads .env), debug logging
+    env:
+      LOG_LEVEL: '{{.LOG_LEVEL | default "debug"}}'
+    cmds:
+      - go run -ldflags "-X main.version={{.VERSION}}" ./cmd/bot
+
+  lint:
+    desc: Run golangci-lint (same version as CI)
+    cmds:
+      - "{{.GOLANGCI_LINT}} run ./..."
+
+  fmt:
+    desc: Format code with golangci-lint formatters (gofmt, goimports)
+    cmds:
+      - "{{.GOLANGCI_LINT}} fmt ./..."
+
+  test:
+    desc: Run tests (offline)
+    cmds:
+      - go test -count=1 ./...
+
+  check:
+    desc: Lint and test — what CI runs before building the image
+    cmds:
+      - task: lint
+      - task: test
+
+  build:
+    desc: Build the bot binary into bin/
+    cmds:
+      - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/bot{{exeExt}} ./cmd/bot
+
+  kaspicheck:
+    desc: 'Check the Kaspi client on a live link: task kaspicheck -- "<url>"'
+    cmds:
+      - go run ./cmd/kaspicheck {{.CLI_ARGS}}
+
+  fxcheck:
+    desc: Check exchange rates on live sources
+    cmds:
+      - go run ./cmd/fxcheck
+
+  docker:build:
+    desc: Build the container image locally
+    cmds:
+      - docker build --build-arg VERSION={{.VERSION}} -t kaspi-1688-bot:{{.VERSION}} .

@@ -31,10 +31,12 @@ Telegram-бот: пользователь присылает ссылку на �
 
 ## Структура
 
-Готово: `internal/config`, `internal/kaspi`, `internal/fx`, `internal/compare` (пока только рентабельность), `cmd/kaspicheck`, `cmd/fxcheck`. Остальное — по плану.
+Готово: `internal/config`, `internal/kaspi`, `internal/fx`, `internal/compare` (пока только рентабельность), `cmd/kaspicheck`, `cmd/fxcheck`, каркас `cmd/bot` (конфиг, логи, ожидание сигнала — без Telegram), Docker, CI, compose. Остальное — по плану.
 
 ```
 cmd/bot/main.go          — точка входа: конфиг, запуск бота
+deploy/                  — docker-compose.yml для VPS
+.github/workflows/       — release.yml: тег v* → lint, test, образ в Docker Hub
 cmd/kaspicheck           — ручная проверка клиента Kaspi на живом сайте
 cmd/fxcheck              — ручная проверка курса валют на живых источниках
 internal/config          — чтение env и .env
@@ -70,25 +72,42 @@ testdata/                — сохранённые ответы Kaspi / Apify /
 
 ## Команды
 
+Основной способ — [Taskfile.yml](Taskfile.yml) (нужен [task](https://taskfile.dev)). Линтер запускается через `go run` нужной версии, отдельно ставить его не надо.
+
 ```powershell
-go run ./cmd/kaspicheck "https://kaspi.kz/shop/p/-182357521/?c=710000000"
+task dev
 ```
 
 ```powershell
-go run ./cmd/fxcheck
+task lint
 ```
 
 ```powershell
-go run ./cmd/bot
+task test
 ```
 
 ```powershell
-go test ./...
+task check
 ```
 
 ```powershell
-go vet ./...
+task kaspicheck -- "https://kaspi.kz/shop/p/-182357521/?c=710000000"
 ```
+
+```powershell
+task fxcheck
+```
+
+Без task: `go run ./cmd/bot`, `go test ./...`, `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...`.
+
+Перед тем как закончить изменение кода: `task check` (golangci-lint + тесты) должен проходить — CI запускает то же самое.
+
+## Сборка и деплой
+
+- [Dockerfile](Dockerfile): сборка на `golang:1.27.4-alpine`, рантайм на `alpine:3.24.4` с `curl`, `tzdata` и `TZ=Asia/Almaty` (UTC+5). Пользователь — uid 10001. Версия передаётся через `--build-arg VERSION` в `main.version`.
+- [.github/workflows/release.yml](.github/workflows/release.yml): на тег `v*` — golangci-lint и тесты, затем сборка и пуш `docker.io/$DOCKER_USERNAME/kaspi-1688-bot` с тегами `1.2.3`, `1.2`, `v1.2.3` и `latest`. Секреты репозитория: `DOCKER_USERNAME`, `DOCKER_PASSWORD` (лучше access token Docker Hub). Версию golangci-lint держим одинаковой в workflow и Taskfile.
+- [deploy/docker-compose.yml](deploy/docker-compose.yml) — запуск на VPS, инструкция в комментарии вверху файла.
+- Настройки в контейнере лежат в `/app/data/.env` (`DOTENV_PATH`), том — **каталог** `deploy/data`, а не отдельный файл: `/set` заменяет файл через rename. Каталог на хосте должен принадлежать uid 10001. Настройки не передаём через `env_file`/`environment`: переменные окружения процесса побеждают `.env`, и изменения через `/set` терялись бы при перезапуске.
 
 ## Соглашения
 

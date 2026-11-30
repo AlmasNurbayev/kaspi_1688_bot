@@ -29,7 +29,7 @@ var (
 func ParseURL(raw, defaultCity string) (Link, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
-		return Link{}, fmt.Errorf("%w: %v", ErrNotProductLink, err)
+		return Link{}, fmt.Errorf("%w: %w", ErrNotProductLink, err)
 	}
 	if !isKaspiHost(u.Hostname()) {
 		return Link{}, fmt.Errorf("%w: host %q", ErrNotProductLink, u.Hostname())

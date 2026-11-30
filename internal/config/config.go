@@ -31,6 +31,16 @@ type Config struct {
 	Costs compare.Costs
 }
 
+// DotEnvPath is the .env file the bot reads at start and rewrites on /set:
+// DOTENV_PATH, defaults to ".env". In Docker it must live in a mounted
+// directory (not a single bind-mounted file), because it is replaced by rename.
+func DotEnvPath() string {
+	if p := strings.TrimSpace(os.Getenv("DOTENV_PATH")); p != "" {
+		return p
+	}
+	return ".env"
+}
+
 // IsAllowed reports whether the Telegram user may run searches.
 func (c Config) IsAllowed(userID int64) bool {
 	return slices.Contains(c.AllowedUserIDs, userID)

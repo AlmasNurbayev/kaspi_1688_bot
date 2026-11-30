@@ -1,0 +1,16 @@
+# Secrets and local state never go into the build context
+.env
+.env.*
+!.env.example
+deploy/data/
+
+.git
+.github
+.claude
+docs
+deploy
+*.md
+Taskfile.yml
+.golangci.yml
+bin/
+testdata/
