@@ -26,6 +26,12 @@ func (c Costs) USDToKZT(usd, usdKZT float64) float64 {
 	return usd * c.EffectiveRate(usdKZT)
 }
 
+// CNYToKZT converts a 1688 price in CNY to tenge with the bank fee. This is
+// the main conversion for 1688 prices; USDToKZT is the fallback.
+func (c Costs) CNYToKZT(cny, cnyKZT float64) float64 {
+	return cny * cnyKZT * (1 + c.FXMarkupPct/100)
+}
+
 // Profit describes buying one unit on 1688 and selling it on Kaspi.
 type Profit struct {
 	GrossPct      float64 // (sale − purchase) / purchase × 100

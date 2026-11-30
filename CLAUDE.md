@@ -31,19 +31,19 @@ Telegram-бот: пользователь присылает ссылку на �
 | Цены Kaspi | `POST https://kaspi.kz/yml/offer-view/offers/{sku}` | [docs/kaspi_public_api.md](docs/kaspi_public_api.md) |
 | Картинки и название Kaspi | `GET https://kaspi.kz/shop/p/-{sku}/?c={city}` → JSON `BACKEND.components.item` в HTML | [docs/kaspi_public_api.md](docs/kaspi_public_api.md) |
 | Поиск на 1688 по картинке | `POST https://api.apify.com/v2/acts/unitbytes~1688-image-search-scraper/run-sync-get-dataset-items` | [docs/apify.md](docs/apify.md) |
-| Курс USD/KZT | `https://nationalbank.kz/rss/get_rates.cfm?fdate=DD.MM.YYYY` (XML), запасной — `https://open.er-api.com/v6/latest/USD` | — |
+| Курсы CNY/KZT и USD/KZT | `https://nationalbank.kz/rss/get_rates.cfm?fdate=DD.MM.YYYY` (XML), запасной — `https://open.er-api.com/v6/latest/USD` | — |
 
 Что важно знать про эти API:
 
 - Kaspi без браузерного `User-Agent` рвёт соединение, а `offers` без `Referer` отвечает 403. API неофициальный, поэтому парсеры держим изолированно в `internal/kaspi` и покрываем тестами на фикстурах.
 - Предложения Kaspi приходят отсортированными по цене: минимум — `offers[0].price`. Цена зависит от города (`c` в ссылке; 710000000 — Астана, 750000000 — Алматы).
 - Apify синхронный, отвечает десятки секунд (лимит run-sync — 300 с), и **каждый вызов стоит денег** (цена зависит от `maxItems`). В тестах и при отладке Apify не вызываем: используем фикстуру `testdata/apify_*.json`. Реальный вызов — только по явной просьбе пользователя.
-- Цены 1688 приходят в CNY (`price`) и в USD (`tieredPrices[].priceUsd`). По ТЗ пересчитываем через USD: `priceUsd × USD/KZT`. Внимание: в примере Apify пересчитывает CNY→USD по курсу примерно на 8% хуже официального. Это открытый вопрос 1 в [docs/PLAN.md](docs/PLAN.md); не меняй формулу без решения пользователя.
+- Цены 1688 приходят в CNY (`price`, `tieredPrices[].price`) и в USD (`tieredPrices[].priceUsd`). **Считаем от CNY по курсу НБ РК** (решение пользователя 30.11.2026). `priceUsd` Apify считает по своему фиксированному курсу ≈7,22 CNY/USD, это на 8,5% хуже официального (проверено живым запуском). Поэтому USD — только запасной путь, если нет цены в CNY или курса CNY. Не возвращай расчёт через USD без решения пользователя.
 - Картинки `img.alicdn.com` приходят в формате webp, даже если URL кончается на `.jpg`. Превью — суффикс `_220x220.jpg`.
 
 ## Структура
 
-Готово: `internal/config`, `internal/kaspi`, `internal/fx`, `internal/compare` (пока только рентабельность), `cmd/kaspicheck`, `cmd/fxcheck`, каркас `cmd/bot` (конфиг, логи, ожидание сигнала — без Telegram), Docker, CI, compose. Остальное — по плану.
+Готово: `internal/config`, `internal/kaspi`, `internal/fx`, `internal/apify`, `internal/compare` (перевод предложений 1688 в тенге, сортировка, рентабельность), `cmd/kaspicheck`, `cmd/fxcheck`, `cmd/apifycheck`, `internal/telegram` (доступ, команды, поиск, rich message и запасной HTML-ответ) и `cmd/bot` (long polling, `setMyCommands`, остановка по сигналу), Docker, CI, compose. Живой запуск бота ещё не делался: что проверить — в этапе 5 [docs/PLAN.md](docs/PLAN.md).
 
 ```
 cmd/bot/main.go          — точка входа: конфиг, запуск бота
@@ -51,19 +51,21 @@ deploy/                  — docker-compose.yml для VPS
 .github/workflows/       — release.yml: тег v* → lint, test, образ в Docker Hub
 cmd/kaspicheck           — ручная проверка клиента Kaspi на живом сайте
 cmd/fxcheck              — ручная проверка курса валют на живых источниках
+cmd/apifycheck           — ПЛАТНАЯ ручная проверка Apify: один живой поиск, печатает цены и подразумеваемый курс CNY/USD
 internal/config          — токены из env/.env, settings.json, SettingsStore для /set
 internal/kaspi           — разбор ссылки, страница товара, предложения
-internal/apify           — клиент 1688 image search
+internal/apify           — клиент 1688 image search (синхронный, без автоповторов)
 internal/fx              — курсы USD/KZT и CNY/KZT (НБ РК, запасной open.er-api.com) с кэшем
-internal/compare         — расчёт: мин. цены, перевод в тенге, рентабельность
-internal/telegram        — хендлеры и форматирование ответа
+internal/compare         — расчёт: элементы Apify → предложения в тенге (`Build`), сортировка, рентабельность
+internal/telegram        — хендлеры, rich message (BuildRichMessage), запасной HTML (RenderHTML)
 testdata/                — сохранённые ответы Kaspi / Apify / НБК
 ```
 
 ## Формулы
 
 - `kaspi_min` — минимальная цена Kaspi в тенге.
-- `c1688_kzt = priceUsd × usd_kzt × (1 + fx_markup_pct/100)` (`Costs.USDToKZT`; комиссия банка на покупку USD, по умолчанию 0,5%), где `priceUsd` — цена за **минимальную партию**: уровень `tieredPrices` с наименьшим `minQuantity`. Размер партии (`minQuantity`, иначе `minOrderQuantity`) показываем в ответе.
+- `c1688_kzt = price_cny × cny_kzt × (1 + fx_markup_pct/100)` (`Costs.CNYToKZT`; `cny_kzt` — курс НБ РК, `fx_markup_pct` — комиссия банка, по умолчанию 0,5%), где `price_cny` — цена за **минимальную партию**: уровень `tieredPrices` с наименьшим `minQuantity` (если у уровня нет цены в CNY — `price` предложения). Размер партии (`minQuantity`, иначе `minOrderQuantity`) показываем в ответе.
+- Запасной путь — только если нет цены в CNY или курса CNY: `priceUsd × usd_kzt × (1 + fx_markup_pct/100)` (`Costs.USDToKZT`). Путь записан в `Offer.Source` (`PriceFromCNY` / `PriceFromUSD`). Нет ни того ни другого — у предложения нет цены, оно идёт в конец.
 - Рентабельность (`compare.Profitability`):
   - валовая: `(kaspi_min − c1688_kzt) / c1688_kzt × 100%`;
   - чистая: `landed = c1688_kzt × (1 + cargo_pct/100) + cargo_kzt_per_unit`, `revenue = kaspi_min × (1 − kaspi_commission_pct/100)`, `net% = (revenue − landed) / landed × 100%`.
@@ -78,9 +80,13 @@ testdata/                — сохранённые ответы Kaspi / Apify /
 Один `sendRichMessage` из блоков: заголовок со ссылкой на Kaspi → коллаж из двух фото рядом: Kaspi, затем предложение №1 (первая картинка первой строки после сортировки, `compare.MessageImage`) → таблица (`№ | Товар | Цена 1688, ₸ | Мин. партия | Рентабельность [| Чистая рентабельность]`, первая строка — Kaspi, в подписи — курс и заданные расходы).
 Картинки в ячейки таблицы Telegram не пускает, поэтому в ответе две картинки отдельным блоком перед таблицей; фото остальных предложений не выводим. Подробности — в этапе 5 [docs/PLAN.md](docs/PLAN.md).
 
+Запасные пути (`telegram.Handler.deliver`): ошибка картинки (`IsMediaError`) → тот же ответ без фото → HTML-сообщения с `<pre>`-таблицей (`RenderHTML`). Путь пишется в лог (`delivery`).
+
+`internal/telegram` не знает про сеть: Telegram, Kaspi, Apify и курсы приходят интерфейсами (`Sender`, `KaspiClient`, `Searcher`, `RateSource`), настройки — `*config.SettingsStore`. В тестах подставляем подделки (`helpers_test.go`) и временный файл настроек; настоящий `settings.json` и живой Telegram/Apify не трогаем. Курс берём до платного вызова Apify: если он недоступен, деньги не тратятся.
+
 ## Доступ
 
-Поиск, `/settings` и `/set` разрешены только пользователям из `allowed_user_ids` — всем одинаково, отдельных админов нет. `/myid` доступна всем. Список задаётся в `allowed_user_ids` в settings.json (массив Telegram user id). Пустой список — бот не стартует (`config.RequireBot`). Проверка — `SettingsStore.Settings().IsAllowed(from.ID)` в middleware.
+Поиск, `/settings` и `/set` разрешены только пользователям из `allowed_user_ids` — всем одинаково, отдельных админов нет. `/myid` доступна всем. Список задаётся в `allowed_user_ids` в settings.json (массив Telegram user id). Пустой список — бот не стартует (`config.RequireBot`). Проверка — `SettingsStore.Settings().IsAllowed(from.ID)` в начале `Handler.HandleMessage` на каждое сообщение (список может меняться на лету). Одновременно — один поиск на пользователя и не больше двух на всех.
 
 ## Команды
 
@@ -109,6 +115,12 @@ task kaspicheck -- "https://kaspi.kz/shop/p/-182357521/?c=710000000"
 ```powershell
 task fxcheck
 ```
+
+```powershell
+task apifycheck -- -yes-spend "https://kaspi.kz/shop/p/-182357521/?c=710000000"
+```
+
+`apifycheck` платный: один реальный вызов Apify (цена растёт с `-max`, по умолчанию 5), без `-yes-spend` отказывается работать. Запускаем только по явной просьбе пользователя.
 
 Без task: `go run ./cmd/bot`, `go test ./...`, `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...`.
 

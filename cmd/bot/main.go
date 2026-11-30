@@ -1,8 +1,8 @@
 // Command bot is the Telegram bot entry point.
 //
-// Telegram handlers come in stage 5 (docs/PLAN.md). For now it loads and
-// validates the configuration, sets up logging and waits for a shutdown
-// signal, so the container and deploy pipeline can be exercised end to end.
+// It loads and validates the configuration, sets up logging, connects to
+// Telegram by long polling and runs until SIGINT/SIGTERM. In-flight searches
+// get their context cancelled on shutdown.
 package main
 
 import (
@@ -12,7 +12,11 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/AlmasNurbayev/kaspi_1688_bot/internal/apify"
 	"github.com/AlmasNurbayev/kaspi_1688_bot/internal/config"
+	"github.com/AlmasNurbayev/kaspi_1688_bot/internal/fx"
+	"github.com/AlmasNurbayev/kaspi_1688_bot/internal/kaspi"
+	"github.com/AlmasNurbayev/kaspi_1688_bot/internal/telegram"
 )
 
 // version is set at build time: -ldflags "-X main.version=v1.2.3".
@@ -62,11 +66,23 @@ func run() error {
 		slog.Float64("cargo_kzt_per_unit", costs.CargoKZTPerUnit),
 		slog.Float64("fx_markup_pct", costs.FXMarkupPct),
 	)
-	logger.Warn("telegram handlers are not implemented yet (stage 5); idling until shutdown")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	<-ctx.Done()
+
+	app, err := telegram.NewApp(secrets.TelegramBotToken, telegram.Deps{
+		Kaspi:    kaspi.New(),
+		Search:   apify.New(secrets.ApifyToken, logger),
+		Rates:    fx.New(logger),
+		Settings: store,
+		Logger:   logger,
+	})
+	if err != nil {
+		return err
+	}
+	if err := app.Run(ctx); err != nil {
+		return err
+	}
 	logger.Info("bot stopped", slog.String("reason", "signal"))
 	return nil
 }

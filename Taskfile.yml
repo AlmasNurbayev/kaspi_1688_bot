@@ -57,6 +57,11 @@ tasks:
     cmds:
       - go run ./cmd/fxcheck
 
+  apifycheck:
+    desc: 'PAID (Apify bills every run): one live 1688 search: task apifycheck -- -yes-spend [-max N] "<kaspi or image url>"'
+    cmds:
+      - go run ./cmd/apifycheck {{.CLI_ARGS}}
+
   docker:build:
     desc: Build the container image locally
     cmds:

@@ -1,0 +1,89 @@
+[
+  {
+    "id": "900000000001",
+    "offerId": "900000000001",
+    "url": "https://detail.1688.com/offer/900000000001.html",
+    "title": "SYNTHETIC tier without priceUsd",
+    "price": 12.5,
+    "currency": "CNY",
+    "minOrderQuantity": 2,
+    "tieredPrices": [
+      {"minQuantity": 2, "maxQuantity": null, "price": 12.5, "unit": "个"}
+    ],
+    "pictureUrl": "https://img.alicdn.com/img/ibank/SYNTHETIC-1_!!1-0-cib.jpg",
+    "supplierName": "SYNTHETIC supplier 1",
+    "shopUrl": "https://synthetic1.1688.com"
+  },
+  {
+    "id": "900000000002",
+    "offerId": "900000000002",
+    "url": "https://detail.1688.com/offer/900000000002.html",
+    "title": "SYNTHETIC unsorted tiers",
+    "price": 8,
+    "currency": "CNY",
+    "minOrderQuantity": 3,
+    "tieredPrices": [
+      {"minQuantity": 100, "maxQuantity": null, "price": 8, "unit": "双", "priceUsd": 1.1},
+      {"minQuantity": 10, "maxQuantity": 99, "price": 9.5, "unit": "双", "priceUsd": 1.3},
+      {"minQuantity": 3, "maxQuantity": 9, "price": 11, "unit": "双", "priceUsd": 1.5}
+    ],
+    "pictureUrl": "https://img.alicdn.com/img/ibank/SYNTHETIC-2_!!2-0-cib.jpg",
+    "companyName": "SYNTHETIC company 2"
+  },
+  {
+    "id": "900000000003",
+    "offerId": "900000000003",
+    "url": "https://detail.1688.com/offer/900000000003.html",
+    "title": "SYNTHETIC no tieredPrices",
+    "price": 20,
+    "currency": "CNY",
+    "minOrderQuantity": 5,
+    "pictureUrl": "https://img.alicdn.com/img/ibank/SYNTHETIC-3_!!3-0-cib.jpg"
+  },
+  {
+    "id": "900000000004",
+    "offerId": "900000000004",
+    "url": "https://detail.1688.com/offer/900000000004.html",
+    "title": "SYNTHETIC no pictureUrl, images only",
+    "price": 14,
+    "currency": "CNY",
+    "tieredPrices": [
+      {"minQuantity": 1, "maxQuantity": 49, "price": 14, "unit": "套", "priceUsd": 2}
+    ],
+    "images": [
+      "https://img.alicdn.com/img/ibank/SYNTHETIC-4a_!!4-0-cib.jpg",
+      "https://img.alicdn.com/img/ibank/SYNTHETIC-4b_!!4-0-cib.jpg"
+    ]
+  },
+  {
+    "id": "900000000005",
+    "offerId": "900000000005",
+    "url": "https://detail.1688.com/offer/900000000005.html",
+    "title": "SYNTHETIC zero price",
+    "price": 0,
+    "currency": "CNY",
+    "minOrderQuantity": 1,
+    "tieredPrices": [
+      {"minQuantity": 1, "maxQuantity": null, "price": 0, "unit": "件", "priceUsd": 0}
+    ],
+    "pictureUrl": "https://img.alicdn.com/img/ibank/SYNTHETIC-5_!!5-0-cib.jpg"
+  },
+  {
+    "offerId": "900000000006",
+    "url": "https://detail.1688.com/offer/900000000006.html",
+    "title": "SYNTHETIC missing price and tiers"
+  },
+  {
+    "id": "900000000007",
+    "offerId": "900000000007",
+    "url": "https://detail.1688.com/offer/900000000007.html",
+    "title": "SYNTHETIC zero-price tier is ignored",
+    "price": 6,
+    "currency": "CNY",
+    "tieredPrices": [
+      {"minQuantity": 1, "maxQuantity": 4, "price": 0, "unit": "箱"},
+      {"minQuantity": 5, "maxQuantity": null, "price": 6, "unit": "箱", "priceUsd": 0.9}
+    ],
+    "pictureUrl": "https://img.alicdn.com/img/ibank/SYNTHETIC-7_!!7-0-cib.jpg"
+  }
+]
