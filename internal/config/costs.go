@@ -40,7 +40,7 @@ var CostParams = []CostParam{
 		field: func(s *Settings) *float64 { return &s.CargoKZTPerUnit },
 	},
 	{
-		Key: "fx_markup_pct", Alias: "fx", Title: "Комиссия банка на покупку USD, %",
+		Key: "fx_markup_pct", Alias: "fx", Title: "Комиссия банка на покупку валюты, %",
 		Max:   20,
 		field: func(s *Settings) *float64 { return &s.FXMarkupPct },
 	},

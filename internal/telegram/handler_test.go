@@ -86,7 +86,7 @@ func TestStartHelpSettings(t *testing.T) {
 	for _, p := range config.CostParams {
 		mustContain(t, settings, p.Title)
 	}
-	mustContain(t, settings, "Комиссия банка на покупку USD, %: 0,5")
+	mustContain(t, settings, "Комиссия банка на покупку валюты, %: 0,5")
 }
 
 func TestSetSuccess(t *testing.T) {

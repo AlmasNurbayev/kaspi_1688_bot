@@ -44,7 +44,7 @@ Telegram-бот: пользователь присылает ссылку на �
 
 ## Структура
 
-Готово: `internal/config`, `internal/kaspi`, `internal/fx`, `internal/apify`, `internal/compare` (перевод предложений 1688 в тенге, сортировка, рентабельность), `cmd/kaspicheck`, `cmd/fxcheck`, `cmd/apifycheck`, `internal/telegram` (доступ, команды, поиск, rich message и запасной HTML-ответ) и `cmd/bot` (long polling, `setMyCommands`, остановка по сигналу), Docker, CI, compose. Живой запуск бота ещё не делался: что проверить — в этапе 5 [docs/PLAN.md](docs/PLAN.md).
+Готово: `internal/config`, `internal/kaspi`, `internal/fx`, `internal/apify`, `internal/compare` (перевод предложений 1688 в тенге, сортировка, рентабельность), `cmd/kaspicheck`, `cmd/fxcheck`, `cmd/apifycheck`, `internal/telegram` (доступ, команды, поиск, rich message и запасной HTML-ответ) и `cmd/bot` (long polling, `setMyCommands`, остановка по сигналу), Docker, CI, compose. Первый живой запуск на dev прошёл 30.11.2026; что ещё проверить — в этапах 5 и 6 [docs/PLAN.md](docs/PLAN.md).
 
 ```
 cmd/bot/main.go          — точка входа: конфиг, запуск бота
