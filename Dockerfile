@@ -32,10 +32,12 @@ ENV TZ=Asia/Almaty
 WORKDIR /app
 COPY --from=build /out/bot /app/bot
 
-# The bot reads settings from this file and rewrites it on /set. Mount the
-# directory (not the single file): the file is replaced atomically by rename.
+# Tokens come from the environment (env_file in compose). Settings live in a
+# JSON file the bot owns: created with defaults on first start, rewritten on
+# /set, never shipped in the image — so pulling a new image keeps them.
+# Mount the directory (not the single file): the file is replaced by rename.
 # On the host the directory must be writable by uid 10001.
-ENV DOTENV_PATH=/app/data/.env
+ENV SETTINGS_PATH=/app/data/settings.json
 VOLUME ["/app/data"]
 
 USER bot:bot

@@ -1,162 +1,47 @@
 package config
 
 import (
-	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
+	"strings"
 	"testing"
 )
 
-func TestLoadDefaults(t *testing.T) {
-	t.Setenv("TELEGRAM_BOT_TOKEN", "")
-	t.Setenv("TOKEN_APIFY", "")
-	t.Setenv("KASPI_DEFAULT_CITY", "")
-	t.Setenv("APIFY_MAX_ITEMS", "")
-	t.Setenv("ALLOWED_USER_IDS", "")
-
-	cfg, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.KaspiDefaultCity != defaultCity || cfg.ApifyMaxItems != defaultMaxItems {
-		t.Errorf("unexpected defaults: %+v", cfg)
-	}
-	if err := cfg.RequireBot(); err == nil {
-		t.Error("RequireBot must fail without tokens")
+func TestLoadSecrets(t *testing.T) {
+	t.Setenv("TELEGRAM_BOT_TOKEN", " tg ")
+	t.Setenv("TOKEN_APIFY", "ap")
+	if got := LoadSecrets(); got != (Secrets{TelegramBotToken: "tg", ApifyToken: "ap"}) {
+		t.Errorf("LoadSecrets = %+v", got)
 	}
 }
 
-func TestAllowedUserIDs(t *testing.T) {
-	tests := []struct {
-		raw     string
-		want    []int64
-		wantErr bool
-	}{
-		{raw: "", want: []int64{}},
-		{raw: "123", want: []int64{123}},
-		{raw: "123,456", want: []int64{123, 456}},
-		{raw: " [123, 456; 789 123] ", want: []int64{123, 456, 789}},
-		{raw: "123,abc", wantErr: true},
+func TestPaths(t *testing.T) {
+	t.Setenv("DOTENV_PATH", "")
+	t.Setenv("SETTINGS_PATH", "")
+	if DotEnvPath() != ".env" || SettingsPath() != "settings.json" {
+		t.Errorf("defaults: %q, %q", DotEnvPath(), SettingsPath())
 	}
-	for _, tt := range tests {
-		t.Run(tt.raw, func(t *testing.T) {
-			t.Setenv("APIFY_MAX_ITEMS", "")
-			t.Setenv("ALLOWED_USER_IDS", tt.raw)
-			cfg, err := Load()
-			if tt.wantErr {
-				if err == nil {
-					t.Fatal("expected error")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(cfg.AllowedUserIDs, tt.want) {
-				t.Errorf("got %v, want %v", cfg.AllowedUserIDs, tt.want)
-			}
-			for _, id := range tt.want {
-				if !cfg.IsAllowed(id) {
-					t.Errorf("IsAllowed(%d) = false", id)
-				}
-			}
-			if cfg.IsAllowed(1) {
-				t.Error("IsAllowed(1) = true for a user not in the list")
-			}
-		})
+	t.Setenv("DOTENV_PATH", "/run/secrets.env")
+	t.Setenv("SETTINGS_PATH", "/app/data/settings.json")
+	if DotEnvPath() != "/run/secrets.env" || SettingsPath() != "/app/data/settings.json" {
+		t.Errorf("overrides: %q, %q", DotEnvPath(), SettingsPath())
 	}
 }
 
 func TestRequireBot(t *testing.T) {
-	cfg := Config{TelegramBotToken: "t", ApifyToken: "a"}
-	if err := cfg.RequireBot(); err == nil {
-		t.Error("RequireBot must fail with an empty allow list")
+	s := DefaultSettings()
+	err := RequireBot(Secrets{}, s, "settings.json")
+	if err == nil {
+		t.Fatal("RequireBot must fail without tokens and users")
 	}
-	cfg.AllowedUserIDs = []int64{1}
-	if err := cfg.RequireBot(); err != nil {
+	for _, want := range []string{"TELEGRAM_BOT_TOKEN", "TOKEN_APIFY", "allowed_user_ids in settings.json"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not mention %q", err, want)
+		}
+	}
+	s.AllowedUserIDs = []int64{1}
+	if err := RequireBot(Secrets{TelegramBotToken: "t", ApifyToken: "a"}, s, "settings.json"); err != nil {
 		t.Errorf("RequireBot: %v", err)
-	}
-}
-
-func TestLogLevel(t *testing.T) {
-	t.Setenv("APIFY_MAX_ITEMS", "")
-	t.Setenv("ALLOWED_USER_IDS", "")
-	t.Setenv("LOG_LEVEL", "")
-	cfg, err := Load()
-	if err != nil || cfg.LogLevel != slog.LevelInfo {
-		t.Fatalf("default level = %v, %v", cfg.LogLevel, err)
-	}
-	t.Setenv("LOG_LEVEL", "debug")
-	if cfg, err = Load(); err != nil || cfg.LogLevel != slog.LevelDebug {
-		t.Fatalf("debug level = %v, %v", cfg.LogLevel, err)
-	}
-	t.Setenv("LOG_LEVEL", "loud")
-	if _, err := Load(); err == nil {
-		t.Fatal("expected error for invalid LOG_LEVEL")
-	}
-}
-
-func TestCosts(t *testing.T) {
-	t.Setenv("APIFY_MAX_ITEMS", "")
-	t.Setenv("ALLOWED_USER_IDS", "")
-	t.Setenv("LOG_LEVEL", "")
-	set := func(commission, cargoPct, perUnit, fx string) {
-		t.Setenv("KASPI_COMMISSION_PCT", commission)
-		t.Setenv("CARGO_PCT", cargoPct)
-		t.Setenv("CARGO_KZT_PER_UNIT", perUnit)
-		t.Setenv("FX_MARKUP_PCT", fx)
-	}
-
-	set("", "", "", "")
-	cfg, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.Costs.HasExpenses() || cfg.Costs.FXMarkupPct != 0.5 {
-		t.Errorf("defaults: want no expenses and 0.5%% FX markup, got %+v", cfg.Costs)
-	}
-
-	set("12,5", "20", "500.5", "0")
-	if cfg, err = Load(); err != nil {
-		t.Fatal(err)
-	}
-	c := cfg.Costs
-	if c.KaspiCommissionPct != 12.5 || c.CargoPct != 20 || c.CargoKZTPerUnit != 500.5 || c.FXMarkupPct != 0 || !c.HasExpenses() {
-		t.Errorf("unexpected costs: %+v", c)
-	}
-
-	for _, bad := range [][4]string{
-		{"100", "", "", ""},
-		{"-1", "", "", ""},
-		{"abc", "", "", ""},
-		{"", "1001", "", ""},
-		{"", "", "-5", ""},
-		{"", "", "NaN", ""},
-		{"", "", "", "21"},
-	} {
-		set(bad[0], bad[1], bad[2], bad[3])
-		if _, err := Load(); err == nil {
-			t.Errorf("expected error for %v", bad)
-		}
-	}
-}
-
-func TestMaxItems(t *testing.T) {
-	t.Setenv("ALLOWED_USER_IDS", "")
-	t.Setenv("LOG_LEVEL", "")
-	for raw, want := range map[string]int{"1": 1, "25": 25, "100": 100} {
-		t.Setenv("APIFY_MAX_ITEMS", raw)
-		cfg, err := Load()
-		if err != nil || cfg.ApifyMaxItems != want {
-			t.Errorf("APIFY_MAX_ITEMS=%s: got %d, %v", raw, cfg.ApifyMaxItems, err)
-		}
-	}
-	for _, raw := range []string{"abc", "0", "101", "-1"} {
-		t.Setenv("APIFY_MAX_ITEMS", raw)
-		if _, err := Load(); err == nil {
-			t.Errorf("APIFY_MAX_ITEMS=%s: expected error", raw)
-		}
 	}
 }
 
@@ -170,7 +55,7 @@ func TestLoadDotEnv(t *testing.T) {
 	// Ensure A and B are unset before loading and cleaned up afterwards.
 	for _, k := range []string{"KASPI_TEST_A", "KASPI_TEST_B"} {
 		t.Setenv(k, "")
-		os.Unsetenv(k)
+		_ = os.Unsetenv(k)
 	}
 
 	if err := LoadDotEnv(path); err != nil {

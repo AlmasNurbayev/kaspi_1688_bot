@@ -1,0 +1,10 @@
+{
+  "allowed_user_ids": [111111111, 222222222],
+  "kaspi_default_city": "710000000",
+  "apify_max_items": 10,
+  "log_level": "info",
+  "kaspi_commission_pct": 0,
+  "cargo_pct": 0,
+  "cargo_kzt_per_unit": 0,
+  "fx_markup_pct": 0.5
+}

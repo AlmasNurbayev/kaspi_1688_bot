@@ -7,7 +7,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -27,32 +26,41 @@ func main() {
 }
 
 func run() error {
-	dotenv := config.DotEnvPath()
-	// Must be captured before LoadDotEnv: afterwards every key looks external.
-	external := config.ExternalCostEnv()
-	if err := config.LoadDotEnv(dotenv); err != nil {
+	// Secrets: environment (locally pre-filled from .env; in Docker via env_file).
+	if err := config.LoadDotEnv(config.DotEnvPath()); err != nil {
 		return err
 	}
-	cfg, err := config.Load()
+	secrets := config.LoadSecrets()
+
+	// Settings: the bot's own JSON file, created with defaults on first start.
+	settingsPath := config.SettingsPath()
+	settings, created, err := config.EnsureSettings(settingsPath)
 	if err != nil {
 		return err
 	}
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: settings.SlogLevel()}))
 	slog.SetDefault(logger)
+	if created {
+		logger.Warn("settings file created with defaults", slog.String("path", settingsPath))
+	}
 
-	if err := cfg.RequireBot(); err != nil {
+	if err := config.RequireBot(secrets, settings, settingsPath); err != nil {
 		return err
 	}
-	costs := config.NewCostStore(cfg.Costs, dotenv, external)
+	store := config.NewSettingsStore(settings, settingsPath)
 
+	costs := store.Costs()
 	logger.Info("bot starting",
 		slog.String("version", version),
-		slog.String("dotenv", dotenv),
-		slog.Int("allowed_users", len(cfg.AllowedUserIDs)),
-		slog.String("default_city", cfg.KaspiDefaultCity),
-		slog.Int("apify_max_items", cfg.ApifyMaxItems),
-		slog.String("costs", fmt.Sprintf("%+v", costs.Costs())),
+		slog.String("settings", settingsPath),
+		slog.Int("allowed_users", len(settings.AllowedUserIDs)),
+		slog.String("default_city", settings.KaspiDefaultCity),
+		slog.Int("apify_max_items", settings.ApifyMaxItems),
+		slog.Float64("kaspi_commission_pct", costs.KaspiCommissionPct),
+		slog.Float64("cargo_pct", costs.CargoPct),
+		slog.Float64("cargo_kzt_per_unit", costs.CargoKZTPerUnit),
+		slog.Float64("fx_markup_pct", costs.FXMarkupPct),
 	)
 	logger.Warn("telegram handlers are not implemented yet (stage 5); idling until shutdown")
 

@@ -25,14 +25,12 @@ func run() error {
 	if len(os.Args) != 2 {
 		return fmt.Errorf("usage: kaspicheck <kaspi product url>")
 	}
-	if err := config.LoadDotEnv(".env"); err != nil {
-		return err
-	}
-	cfg, err := config.Load()
+	// Read-only: unlike the bot, this tool never creates the settings file.
+	settings, _, err := config.ReadSettings(config.SettingsPath())
 	if err != nil {
 		return err
 	}
-	link, err := kaspi.ParseURL(os.Args[1], cfg.KaspiDefaultCity)
+	link, err := kaspi.ParseURL(os.Args[1], settings.KaspiDefaultCity)
 	if err != nil {
 		return err
 	}

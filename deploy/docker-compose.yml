@@ -1,24 +1,30 @@
-# Run on a VPS:
-#   1. Copy this directory to the server, e.g. /opt/kaspi-1688-bot/.
-#   2. mkdir -p data && cp ../.env.example data/.env  — then fill in the tokens.
-#   3. chown -R 10001:10001 data && chmod 600 data/.env  (the container runs as uid 10001).
-#   4. DOCKER_USERNAME=<your Docker Hub user> docker compose up -d
-#      (or put DOCKER_USERNAME / BOT_VERSION into deploy/.env next to this file).
+# Run on a VPS (copy this directory to the server, e.g. /opt/kaspi-1688-bot/):
 #
-# Settings live in data/.env and are read by the bot itself. Do NOT pass them via
-# env_file/environment: process env wins over data/.env, so values changed with
-# /set would be lost on restart.
+#   1. Secrets: cp ../.env.example .env  — fill in TELEGRAM_BOT_TOKEN and TOKEN_APIFY,
+#      add DOCKER_USERNAME=<your Docker Hub user> (and BOT_VERSION=1.2.3 to pin a version).
+#      chmod 600 .env
+#   2. Settings: mkdir -p data && cp ../settings.example.json data/settings.json
+#      — set allowed_user_ids. (If the file is missing, the bot creates it with
+#      defaults on first start and exits until allowed_user_ids is filled in.)
+#   3. chown -R 10001:10001 data   (the container runs as uid 10001)
+#   4. docker compose up -d
+#
+# Update: docker compose pull && docker compose up -d
+# data/settings.json lives on the host, not in the image, so updates keep it;
+# the bot itself rewrites it only when a value is changed with /set.
 name: kaspi-1688-bot
 
 services:
   bot:
-    image: docker.io/${DOCKER_USERNAME:?set DOCKER_USERNAME}/kaspi-1688-bot:${BOT_VERSION:-latest}
+    image: docker.io/${DOCKER_USERNAME:?set DOCKER_USERNAME in .env}/kaspi-1688-bot:${BOT_VERSION:-latest}
     restart: unless-stopped
-    volumes:
-      # A directory, not a single file: /set replaces data/.env by rename.
-      - ./data:/app/data
+    # Tokens only (plus DOCKER_USERNAME/BOT_VERSION, which the bot ignores).
+    env_file: .env
     environment:
-      DOTENV_PATH: /app/data/.env
+      SETTINGS_PATH: /app/data/settings.json
+    volumes:
+      # A directory, not a single file: /set replaces settings.json by rename.
+      - ./data:/app/data
     stop_grace_period: 30s
     logging:
       driver: json-file
