@@ -31,15 +31,16 @@ Telegram-бот: пользователь присылает ссылку на �
 
 ## Структура
 
-Готово: `internal/config`, `internal/kaspi`, `internal/compare` (пока только рентабельность), `cmd/kaspicheck`. Остальное — по плану.
+Готово: `internal/config`, `internal/kaspi`, `internal/fx`, `internal/compare` (пока только рентабельность), `cmd/kaspicheck`, `cmd/fxcheck`. Остальное — по плану.
 
 ```
 cmd/bot/main.go          — точка входа: конфиг, запуск бота
 cmd/kaspicheck           — ручная проверка клиента Kaspi на живом сайте
+cmd/fxcheck              — ручная проверка курса валют на живых источниках
 internal/config          — чтение env и .env
 internal/kaspi           — разбор ссылки, страница товара, предложения
 internal/apify           — клиент 1688 image search
-internal/fx              — курс USD/KZT с кэшем
+internal/fx              — курсы USD/KZT и CNY/KZT (НБ РК, запасной open.er-api.com) с кэшем
 internal/compare         — расчёт: мин. цены, перевод в тенге, рентабельность
 internal/telegram        — хендлеры и форматирование ответа
 testdata/                — сохранённые ответы Kaspi / Apify / НБК
@@ -71,6 +72,10 @@ testdata/                — сохранённые ответы Kaspi / Apify /
 
 ```powershell
 go run ./cmd/kaspicheck "https://kaspi.kz/shop/p/-182357521/?c=710000000"
+```
+
+```powershell
+go run ./cmd/fxcheck
 ```
 
 ```powershell
