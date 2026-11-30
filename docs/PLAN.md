@@ -126,14 +126,15 @@
   - реальный текст ошибки Telegram при недоступной картинке и подходит ли он под `IsMediaError`;
   - что `setMyCommands`, `editMessageText` и удаление статусного сообщения работают как ожидается.
 
-### Этап 6. Запуск (≈0.5 дня) — 🟡 бот запускается локально (`task dev`); сборка образа, CI и деплой на VPS ещё не проверялись
+### Этап 6. Запуск (≈0.5 дня) — 🟡 бот работает локально, образ собран в CI; деплой на VPS ещё не проверялся
 - ✅ Каркас `cmd/bot`: токены из окружения (локально — из `.env`), настройки из `settings.json` (`SETTINGS_PATH`, создаётся при первом запуске), JSON-логи `slog`, проверка конфига, завершение по SIGINT/SIGTERM. Telegram подключён в этапе 5: long polling, `setMyCommands`, при остановке идущие поиски получают отменённый контекст.
 - ✅ `Dockerfile` (сборка на `golang:1.27.4-alpine`, рантайм `alpine:3.24.4` + curl, tzdata, `TZ=Asia/Almaty`, uid 10001), `.dockerignore`.
 - ✅ GitHub Action `.github/workflows/release.yml`: тег `v*` → golangci-lint v2.15.0 и тесты → образ в Docker Hub (`docker.io/almasnurbayev/kaspi_1688_bot`, секрет `DOCKER_PASSWORD`).
 - ✅ `deploy/docker-compose.yml` для VPS: токены — `deploy/.env` через `env_file`, настройки — `deploy/data/settings.json` в томе.
 - ✅ `.golangci.yml` (v2) и `Taskfile.yml`: `dev`, `lint`, `lint:install`, `fmt`, `test`, `check`, `build`, `kaspicheck`, `fxcheck`, `apifycheck`, `docker:build`.
 - ✅ Пошаговая инструкция деплоя — [DEPLOY.md](DEPLOY.md).
-- Не проверено: сборка образа (Docker на машине разработки теперь есть — можно `task docker:build`), сам workflow — проверится первым тегом, деплой через compose на VPS.
+- ✅ 30.11.2026: тег `v0.0.1` прошёл workflow, образ `almasnurbayev/kaspi_1688_bot` (теги `0.0.1`, `0.0`, `v0.0.1`, `latest`, ~10 МБ) опубликован. `docker run` без токенов: пользователь `bot` (uid 10001), время UTC+5, settings.json создаётся в `/app/data`, бот завершается с понятной ошибкой конфига.
+- Не проверено: деплой через compose на VPS по [DEPLOY.md](DEPLOY.md) (права на `data`, `/set` в контейнере с `read_only: true`, обновление и откат).
 - `slog.NewJSONHandler` в stdout, уровень из `log_level` в settings.json; graceful shutdown по сигналу.
 - В лог пишем на каждый запрос: user id, sku, город, длительность каждого шага (Kaspi, Apify, курс), число найденных предложений, ошибки. Токены и полные ответы API в лог не пишем.
 - Long polling — вебхук и публичный адрес не нужны.
